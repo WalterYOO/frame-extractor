@@ -5,6 +5,7 @@ This file guides Claude (claude.ai/code) when working with code in this reposito
 ## Python & Environment
 
 - Python 3.12+ managed by **uv**
+- 包索引：清华源 `https://pypi.tuna.tsinghua.edu.cn/simple`（配置于 `pyproject.toml` `[tool.uv.index]`）
 - Activate: `uv venv && source .venv/bin/activate` (or use `uv run` prefix)
 - Install deps: `uv add <package>`, dev deps: `uv add --dev <package>`
 - Never `pip install`; always use `uv`
