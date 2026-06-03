@@ -186,21 +186,22 @@ def adjust_for_sharpness(center_frame, window=15):
 3. 将匹配关键点在 A、B 上的坐标分别做凸包或密度估计
 4. IoU = Area(match_A ∩ match_B) / Area(match_A ∪ match_B)
 
-**更实用的 IoU 近似（匹配率）**:
+**基于变换矩阵的 IoU 计算**:
 
-由于 SIFT 给出的是离散点而非连续掩膜，采用以下近似方式。注意此处的 "IoU" 实质上是匹配率（match coverage），而非严格的空间区域交并比，但作为帧间相似度度量在实践中足够有效：
-
-```
-iou = num_good_matches / min(len(keypoints_A), len(keypoints_B))
-```
-
-或者基于匹配点空间分布的更精细版本：
+利用匹配点估计两帧间的透视变换矩阵，然后计算重叠 IoU：
 
 ```
-# 对 A 中的匹配点做 2D 高斯核密度估计，生成掩膜 mask_A
-# 对 B 做同样处理得到 mask_B
-# iou = intersection(mask_A, mask_B) / union(mask_A, mask_B)
+# 1. 用 RANSAC 估计透视变换矩阵 H
+H, mask = cv2.findHomography(src_pts, dst_pts, cv2.RANSAC)
+
+# 2. 将帧 A 的四个角点和帧 B 的四个角点经 H 变换到同一坐标系
+# 3. 计算两个四边形之间的重叠 IoU
+iou = polygon_iou(warp_A, warp_B)
 ```
+
+若场景基本为平面或相机以平移为主，也可用仿射变换（`cv2.estimateAffine2D`）代替透视变换，计算量更小。
+
+**性能考量**: 变换矩阵只需四个角点变换和凸多边形 IoU 计算，开销极小，瓶颈主要在 SIFT 特征提取环节。
 
 **实现**: `cv2.SIFT_create()` + `cv2.FlannBasedMatcher`
 
