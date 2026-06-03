@@ -132,7 +132,10 @@ for _ in range(video):
 
 - **算法**: BRISQUE (Blind/Referenceless Image Quality Evaluation)
 - **Python 实现**: `brisque` 独立 Python 包（基于预训练回归模型）
-- **评分范围**: 约 0-100，**越低越好**（0 = 完美，100 = 极差）
+- **评分范围**: 约 0-100，**越低越好**
+  - ＜20：清晰（几乎无运动模糊）
+  - 20～40：轻微运动模糊
+  - ＞40：明显重度运动模糊（拖影严重）
 
 ### 3.2 偏移修正策略
 
@@ -158,7 +161,7 @@ def adjust_for_sharpness(center_frame, window=15):
 **参数**:
 
 ```
---sharpness-threshold <float>   BRISQUE阈值，默认 45.0
+--sharpness-threshold <float>   BRISQUE阈值，默认 20.0
 --sharpness-window <int>        前后搜索窗口大小，默认 15 帧
 --sharpness-delta <float>       最小改善阈值，默认 5.0
 ```
@@ -240,7 +243,7 @@ python -m frame_extractor extract \
     --mode overlap \
     --target-iou 0.65 \
     --iou-tolerance 0.1 \
-    --sharpness-threshold 45.0 \
+    --sharpness-threshold 20.0 \
     --sharpness-window 15 \
     --format png \
     --max-frames 200
@@ -255,7 +258,7 @@ extractor = FrameExtractor(
     mode="overlap",
     target_iou=0.65,
     iou_tolerance=0.1,
-    sharpness_threshold=45.0,
+    sharpness_threshold=20.0,
     sharpness_window=15,
 )
 
