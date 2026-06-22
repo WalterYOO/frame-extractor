@@ -11,3 +11,11 @@ wheels/
 
 # Project files
 data/
+resources/
+tests/outputs/
+
+# macOS system files
+.DS_Store
+
+# Claude configuration
+.claude/
