@@ -12,7 +12,7 @@ wheels/
 # Project files
 data/
 resources/
-tests/outputs/
+benchmark/outputs/
 
 # macOS system files
 .DS_Store
