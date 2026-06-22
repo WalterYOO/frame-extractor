@@ -55,9 +55,18 @@ for frame in extracted_frames:
 
 ### 2.2 重叠度提取 (Overlap Mode)
 
-以帧间重叠 IoU 的**目标值**为中心，在容差范围内择优选择帧：太近说明帧间隔太少，太远说明交叉内容不足。最终选出的帧需同时满足：IoU 最接近目标值，且 BRISQUE 评分通过清晰度要求。
+以帧间重叠 IoU 的**目标值**为中心，在容差范围内择优选择帧：太近说明帧间隔太少，太远说明交叉内容不足。
+
+**筛选优先级（IoU 优先，BRISQUE 仅作为拒绝条件）**:
+
+1. **IoU 初筛** — 收集所有 IoU 落入 [target - tolerance, +inf) 的候选帧
+2. **BRISQUE 过滤** — 从候选列表中剔除 BRISQUE 超过阈值的模糊帧（仅拒绝，不做偏移）
+3. **IoU 择优** — 从通过 BRISQUE 的候选中，选出 IoU 最接近目标值的一帧
+4. **全模糊终止** — 如果整个候选窗口内所有帧都被 BRISQUE 拒绝，终止提取（不降级、不偏移）
 
 视频解码通过 ffmpeg 后端实现（`cv2.CAP_FFMPEG`），并采用动态 seek 步长优化：初始步长由用户指定，后续根据实际落入容差窗口的帧间距做移动平均来调整，减少不必要的逐帧解码。
+
+**重要：BRISQUE 不做偏移修正**。旧设计中 `adjust_for_sharpness(best_idx, window=±15)` 会为了找更清晰帧而偏移候选帧，导致实际 IoU 与记录值严重不符（偏移 12 帧后 IoU 从 0.63 降到 0.00）。新设计直接对候选列表做 BRISQUE 过滤，选出的帧就是最终输出帧，IoU 值准确可追溯。
 
 **参数**:
 
@@ -73,7 +82,7 @@ for frame in extracted_frames:
 
 ```
 video = cv2.VideoCapture(input_path)          # ffmpeg 后端
-last_selected = extract_first_sharp_frame(video)
+last_selected = find_first_sharp_frame(video)  # BRISQUE 阈值内第一帧
 seek_step = initial_seek_step
 frame_spacing_history = deque(maxlen=10)       # 移动平均窗口
 
@@ -85,42 +94,47 @@ for _ in range(video):
 
     iou = compute_iou(last_selected, candidate)
 
-    # 2. 如果 overshoot（超出容差下限），回退并逐帧精细扫描
+    # 2. 收集 IoU 落入容差窗口 [target-tolerance, +inf) 的所有候选帧
     if iou < target_iou - tolerance:
+        # Overshot — 从 seek 起点逐帧回扫
         video.set(cv2.CAP_PROP_POS_FRAMES, current_pos)
-        # 从 seek 起点逐帧扫描容差窗口
         candidates = []
         while True:
             f = video.read()
             iou_f = compute_iou(last_selected, f)
             if iou_f < target_iou - tolerance:
                 break
-            candidates.append((f, iou_f))
+            candidates.append(f)
     else:
-        # 已在窗口内或以上，向前后扩展收集完整窗口
-        candidates = collect_window_around(candidate, last_selected, video)
+        # 已在窗口内，从 seek 起点向前收集完整窗口
+        candidates = collect_window_from_start(current_pos, video)
 
-    # 3. 在窗口内选最接近目标 IoU 的候选
-    candidates.sort(key=lambda c: abs(c[1] - target_iou))
-    best_candidate, best_iou = candidates[0]
+    if not candidates:
+        break  # 无候选，结束提取
 
-    # 4. 清晰度校验与偏移修正
-    sharp_frame = adjust_for_sharpness(best_candidate, video, window=±N frames)
-    if sharp_frame is None:
-        log.warning("all frames in window are blurry, skipping")
-        continue
+    # 3. BRISQUE 过滤 — 剔除模糊帧（仅拒绝，不做偏移）
+    scored = [(f, compute_iou(last_selected, f), brisque(f)) for f in candidates]
+    scored = [(f, iou, b) for f, iou, b in scored if b <= threshold]
+
+    if not scored:
+        log.warning("all candidates blurry, ending extraction")
+        break  # 全模糊，终止
+
+    # 4. 选 IoU 最接近目标的帧（无偏移，选出即最终帧）
+    scored.sort(key=lambda c: abs(c[1] - target_iou))
+    best_frame, best_iou, best_brisque = scored[0]
 
     # 5. 更新动态 seek 步长（移动平均）
-    actual_spacing = sharp_frame.idx - last_selected.idx
+    actual_spacing = best_frame.idx - last_selected.idx
     frame_spacing_history.append(actual_spacing)
     seek_step = int(sum(frame_spacing_history) / len(frame_spacing_history))
     seek_step = max(seek_step, 1)
 
-    output(sharp_frame)
-    last_selected = sharp_frame
+    output(best_frame, iou=best_iou, brisque=best_brisque)
+    last_selected = best_frame
 ```
 
-**说明**: 随着两帧距离增加，IoU 单调下降。算法沿视频顺序收集所有落入容差窗口的候选帧，从中选出 IoU 最接近目标值的那一帧，再对其做清晰度校验。若该帧模糊，则在前后窗口内搜索更清晰的替代帧。若视频末尾 IoU 始终未达到窗口下限，则停止提取。但若视频结束时最后一帧候选与上一帧的 IoU 仍在容差范围内，则强制输出最后一帧以确保覆盖视频尾部，避免 3D 重建区域不完整。
+**说明**: 随着两帧距离增加，IoU 单调下降。算法沿视频顺序收集所有落入容差窗口的候选帧，对每帧做 BRISQUE 评分，过滤掉模糊帧后选出 IoU 最接近目标值的一帧。**不偏移、不降级** — 输出帧的 IoU 值就是实际值。若视频末尾 IoU 始终未达到窗口下限，则停止提取。若整个候选窗口内所有帧 BRISQUE 均超阈值，也终止提取。
 
 **动态 Seek 步长说明**: 相邻两帧被选中后，记录实际帧间距。以最近 N 次的移动平均作为下一次 seek 的步长。如果视频某段场景变化快（帧间距小），步长自动缩短；场景变化慢（帧间距大），步长自动拉大，减少不必要的解码和 SIFT 计算。
 
@@ -137,42 +151,31 @@ for _ in range(video):
   - 20～40：轻微运动模糊
   - ＞40：明显重度运动模糊（拖影严重）
 
-### 3.2 偏移修正策略
+### 3.2 清晰度筛选策略
 
-当候选帧 BRISQUE 评分超过模糊阈值时，在前后窗口内搜索最清晰的帧：
+BRISQUE 作为**拒绝条件**而非偏移修正工具：
 
 ```
-def adjust_for_sharpness(center_frame, window=15):
-    best_score = infinity
-    best_frame = center_frame
-    for offset in range(-window, window+1):
-        f = center_frame + offset
-        if f out of range: continue
-        score = brisque(f)
-        if score < best_score:
-            best_score = score
-            best_frame = f
-    # 如果最佳帧改善不够显著，仍使用中心帧
-    if best_score < score(center) - delta:
-        return best_frame
-    return center_frame
+def filter_sharp(candidates, threshold):
+    """Reject blurry frames, do not offset."""
+    return [f for f in candidates if brisque(f) <= threshold]
 ```
+
+**与旧设计的区别**: 旧设计对选中的候选帧做 `adjust_for_sharpness(window=±15)` 偏移修正，导致实际输出的帧与 IoU 计算的帧不一致。新设计直接对 IoU 候选列表做 BRISQUE 过滤，选出即输出，不偏移。
 
 **参数**:
 
 ```
---sharpness-threshold <float>   BRISQUE阈值，默认 20.0
---sharpness-window <int>        前后搜索窗口大小，默认 15 帧
---sharpness-delta <float>       最小改善阈值，默认 5.0
+--sharpness-threshold <float>   BRISQUE拒绝阈值，默认 40.0
 ```
 
 ### 3.3 边界情况
 
 | 情况 | 处理 |
 |------|------|
-| 整段窗口都模糊（运动模糊段） | 标记为 skip，日志警告，跳过该区域 |
-| 窗口内清晰度差异 < delta | 保留原始候选帧 |
-| 偏移后与下一帧 IoU 超出容差范围 | 重叠度模式下重新校验，必要时继续后移 |
+| 整段窗口都模糊（运动模糊段） | 终止提取，日志警告 |
+| 候选列表内无清晰帧 | 终止提取 |
+| 首帧模糊 | 向前搜索直到找到清晰帧或达到最大搜索距离 |
 
 ---
 
@@ -243,8 +246,7 @@ python -m frame_extractor extract \
     --mode overlap \
     --target-iou 0.65 \
     --iou-tolerance 0.1 \
-    --sharpness-threshold 20.0 \
-    --sharpness-window 15 \
+    --sharpness-threshold 40.0 \
     --format png \
     --max-frames 200
 ```
@@ -258,8 +260,7 @@ extractor = FrameExtractor(
     mode="overlap",
     target_iou=0.65,
     iou_tolerance=0.1,
-    sharpness_threshold=20.0,
-    sharpness_window=15,
+    sharpness_threshold=40.0,
 )
 
 frames = extractor.extract(
