@@ -33,7 +33,7 @@ class OverlapMode(ExtractionMode):
         sharpness_threshold: float = 40.0,
         max_frames: int | None = None,
         output_dir: str | Path = ".",
-        fmt: str = "png",
+        fmt: str = "jpg",
     ):
         self._target_iou = target_iou
         self._iou_tolerance = iou_tolerance

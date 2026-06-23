@@ -22,7 +22,7 @@ class TimedMode(ExtractionMode):
         interval_sec: float | None = None,
         interval_frames: int | None = None,
         output_dir: str | Path = ".",
-        fmt: str = "png",
+        fmt: str = "jpg",
     ):
         if interval_sec is None and interval_frames is None:
             raise ValueError("interval_sec or interval_frames required")
