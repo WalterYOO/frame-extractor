@@ -564,9 +564,7 @@ def print_essential_summary(results: list[dict]) -> None:
     """Print benchmark summary table (essential rectification mode)."""
     print()
     print("=" * 78)
-    print(
-        f"{'Pair':<40s} {'IoU':>8s} {'Inliers':>8s} {'Ms':>8s} {'OK':>4s}"
-    )
+    print(f"{'Pair':<40s} {'IoU':>8s} {'Inliers':>8s} {'Ms':>8s} {'OK':>4s}")
     print("-" * 78)
     for r in results:
         print(

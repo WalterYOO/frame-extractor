@@ -23,9 +23,7 @@ def print_summary(results: list[dict]) -> None:
     """Print essential benchmark summary table."""
     print()
     print("=" * 78)
-    print(
-        f"{'Pair':<40s} {'IoU':>8s} {'Inliers':>8s} {'Ms':>8s} {'Status':>10s}"
-    )
+    print(f"{'Pair':<40s} {'IoU':>8s} {'Inliers':>8s} {'Ms':>8s} {'Status':>10s}")
     print("-" * 78)
     for r in results:
         print(
@@ -172,7 +170,9 @@ def main():
                             "iou": float(iou),
                             "n_inliers": int(n_inliers),
                             "t_ms": float(t_ms),
-                            "skipped": bool(iou > 0 and n_inliers == 0 and rect_a is None),
+                            "skipped": bool(
+                                iou > 0 and n_inliers == 0 and rect_a is None
+                            ),
                         }
                     )
 

@@ -5,7 +5,6 @@ import time
 from pathlib import Path
 
 import cv2
-
 from bench_helpers import (
     get_device,
     lightglue_match,
@@ -23,13 +22,15 @@ def main():
     )
     parser.add_argument("video", help="Path to input video file")
     parser.add_argument(
-        "-s", "--frame-skip",
+        "-s",
+        "--frame-skip",
         type=int,
         default=30,
         help="Compare every Nth frame (default: 30, ~1/sec for 30fps video)",
     )
     parser.add_argument(
-        "-o", "--output-dir",
+        "-o",
+        "--output-dir",
         type=str,
         default=None,
         help="Output dir for plots (optional, skipped if omitted)",
@@ -60,7 +61,6 @@ def main():
     est_frames = (total + args.frame_skip - 1) // args.frame_skip
     est_pairs = est_frames - 1
     print(f"  Est. frames: {est_frames}, pairs: {est_pairs}")
-
 
     plots_dir = None
     if args.output_dir and not args.no_plot:
@@ -95,13 +95,19 @@ def main():
                 if args.max_pairs == 0 or pair_idx < args.max_pairs:
                     # SIFT
                     t_sift = time.time()
-                    iou_sift, pts_a_s, pts_b_s, good_s, H_sift = sift_match(prev_frame, frame)
+                    iou_sift, pts_a_s, pts_b_s, good_s, H_sift = sift_match(
+                        prev_frame, frame
+                    )
                     t_sift_ms = (time.time() - t_sift) * 1000
 
                     # LightGlue
                     t_lg = time.time()
                     iou_lg, kp0_lg, kp1_lg, H_lg = lightglue_match(
-                        prev_frame, frame, processor, model, device,
+                        prev_frame,
+                        frame,
+                        processor,
+                        model,
+                        device,
                     )
                     t_lg_ms = (time.time() - t_lg) * 1000
 
@@ -117,23 +123,34 @@ def main():
                     # Plot
                     if plots_dir and not args.no_plot:
                         plot_pair(
-                            prev_label, label,
-                            prev_frame, frame,
-                            iou_lg, kp0_lg, kp1_lg, H_lg,
-                            iou_sift, pts_a_s, pts_b_s, good_s, H_sift,
+                            prev_label,
+                            label,
+                            prev_frame,
+                            frame,
+                            iou_lg,
+                            kp0_lg,
+                            kp1_lg,
+                            H_lg,
+                            iou_sift,
+                            pts_a_s,
+                            pts_b_s,
+                            good_s,
+                            H_sift,
                             str(plots_dir / f"{prev_label}<->{label}.jpg"),
                         )
 
-                    results.append({
-                        "pair": f"{prev_label} <-> {label}",
-                        "iou_sift": iou_sift,
-                        "iou_lg": iou_lg,
-                        "delta": iou_lg - iou_sift,
-                        "matches_lg": len(kp0_lg),
-                        "matches_sift": len(good_s),
-                        "t_sift_ms": t_sift_ms,
-                        "t_lg_ms": t_lg_ms,
-                    })
+                    results.append(
+                        {
+                            "pair": f"{prev_label} <-> {label}",
+                            "iou_sift": iou_sift,
+                            "iou_lg": iou_lg,
+                            "delta": iou_lg - iou_sift,
+                            "matches_lg": len(kp0_lg),
+                            "matches_sift": len(good_s),
+                            "t_sift_ms": t_sift_ms,
+                            "t_lg_ms": t_lg_ms,
+                        }
+                    )
 
                 pair_idx += 1
                 if args.max_pairs > 0 and pair_idx >= args.max_pairs:

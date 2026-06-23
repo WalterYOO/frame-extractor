@@ -58,7 +58,11 @@ def main():
         # LightGlue
         t_lg = time.time()
         iou_lg, kp0_lg, kp1_lg, H_lg = lightglue_match(
-            path_a, path_b, processor, model, device,
+            path_a,
+            path_b,
+            processor,
+            model,
+            device,
         )
         t_lg_ms = (time.time() - t_lg) * 1000
 
@@ -73,23 +77,34 @@ def main():
         # Plot ALL pairs
         pair_label = f"{name_a[:-4]}<->{name_b[:-4]}"
         plot_pair(
-            name_a, name_b,
-            img_a, img_b,
-            iou_lg, kp0_lg, kp1_lg, H_lg,
-            iou_sift, pts_a_s, pts_b_s, good_s, H_sift,
+            name_a,
+            name_b,
+            img_a,
+            img_b,
+            iou_lg,
+            kp0_lg,
+            kp1_lg,
+            H_lg,
+            iou_sift,
+            pts_a_s,
+            pts_b_s,
+            good_s,
+            H_sift,
             str(PLOTS_DIR / f"{pair_label}.jpg"),
         )
 
-        results.append({
-            "pair": f"{name_a} <-> {name_b}",
-            "iou_sift": iou_sift,
-            "iou_lg": iou_lg,
-            "delta": iou_lg - iou_sift,
-            "matches_lg": len(kp0_lg),
-            "matches_sift": len(good_s),
-            "t_sift_ms": t_sift_ms,
-            "t_lg_ms": t_lg_ms,
-        })
+        results.append(
+            {
+                "pair": f"{name_a} <-> {name_b}",
+                "iou_sift": iou_sift,
+                "iou_lg": iou_lg,
+                "delta": iou_lg - iou_sift,
+                "matches_lg": len(kp0_lg),
+                "matches_sift": len(good_s),
+                "t_sift_ms": t_sift_ms,
+                "t_lg_ms": t_lg_ms,
+            }
+        )
 
     print_summary(results)
     save_results(results, PLOTS_DIR)

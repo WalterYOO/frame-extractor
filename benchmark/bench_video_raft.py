@@ -377,9 +377,9 @@ def print_flow_summary(results: list[dict]) -> None:
     flow_maxes = [r["flow_max"] for r in results]
     print(
         f"{'Overall avg/min/max':<40s} "
-        f"{sum(flow_means)/len(flow_means):>10.1f} "
-        f"{sum(flow_medians)/len(flow_medians):>10.1f} "
-        f"{sum(flow_maxes)/len(flow_maxes):>10.1f} "
+        f"{sum(flow_means) / len(flow_means):>10.1f} "
+        f"{sum(flow_medians) / len(flow_medians):>10.1f} "
+        f"{sum(flow_maxes) / len(flow_maxes):>10.1f} "
         f"{'':>10s} {'':>10s} {'':>10s}"
     )
     print(
