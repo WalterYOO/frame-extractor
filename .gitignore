@@ -13,6 +13,7 @@ wheels/
 data/
 resources/
 benchmark/outputs/
+extracted/
 
 # macOS system files
 .DS_Store
