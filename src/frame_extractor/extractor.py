@@ -6,6 +6,7 @@ import time
 from pathlib import Path
 
 from frame_extractor.modes.overlap import OverlapMode
+from frame_extractor.modes.raft_overlap import RaftOverlapMode
 from frame_extractor.modes.timed import TimedMode
 from frame_extractor.video import get_video_info
 
@@ -25,6 +26,16 @@ class FrameExtractor:
         interval_frames: int | None = None,
         initial_seek_step: int = 30,
         max_frames: int | None = None,
+        # RAFT parameters
+        coarse_step: int = 60,
+        fine_step: int = 10,
+        expected_overlap: float = 0.80,
+        overlap_upper: float = 0.85,
+        overlap_lower: float = 0.75,
+        coarse_step_weight: float = 0.9,
+        coarse_step_momentum: float = 0.9,
+        coarse_step_mode: str = "wma",
+        coarse_step_max: int | None = None,
     ):
         self._mode_name = mode
         self._target_iou = target_iou
@@ -34,12 +45,22 @@ class FrameExtractor:
         self._interval_frames = interval_frames
         self._initial_seek_step = initial_seek_step
         self._max_frames = max_frames
+        # RAFT params
+        self._coarse_step = coarse_step
+        self._fine_step = fine_step
+        self._expected_overlap = expected_overlap
+        self._overlap_upper = overlap_upper
+        self._overlap_lower = overlap_lower
+        self._coarse_step_weight = coarse_step_weight
+        self._coarse_step_momentum = coarse_step_momentum
+        self._coarse_step_mode = coarse_step_mode
+        self._coarse_step_max = coarse_step_max
 
     def extract(
         self,
         input_path: str,
         output_dir: str,
-        fmt: str = "png",
+        fmt: str = "jpg",
         max_frames: int | None = None,
     ) -> list:
         """Run extraction and write metadata.json + report.json."""
@@ -70,6 +91,15 @@ class FrameExtractor:
             "initial_seek_step": self._initial_seek_step,
             "interval_sec": self._interval_sec,
             "interval_frames": self._interval_frames,
+            "coarse_step": self._coarse_step,
+            "fine_step": self._fine_step,
+            "expected_overlap": self._expected_overlap,
+            "overlap_upper": self._overlap_upper,
+            "overlap_lower": self._overlap_lower,
+            "coarse_step_weight": self._coarse_step_weight,
+            "coarse_step_momentum": self._coarse_step_momentum,
+            "coarse_step_mode": self._coarse_step_mode,
+            "coarse_step_max": self._coarse_step_max,
         }
         config_path = output / "config.json"
         config_path.write_text(json.dumps(config, indent=2))
@@ -79,6 +109,21 @@ class FrameExtractor:
             mode = TimedMode(
                 interval_sec=self._interval_sec,
                 interval_frames=self._interval_frames,
+                output_dir=output,
+                fmt=fmt,
+            )
+        elif self._mode_name == "raft":
+            mode = RaftOverlapMode(
+                coarse_step=self._coarse_step,
+                fine_step=self._fine_step,
+                expected_overlap=self._expected_overlap,
+                overlap_upper=self._overlap_upper,
+                overlap_lower=self._overlap_lower,
+                coarse_step_weight=self._coarse_step_weight,
+                coarse_step_momentum=self._coarse_step_momentum,
+                coarse_step_mode=self._coarse_step_mode,
+                coarse_step_max=self._coarse_step_max,
+                max_frames=max_frames or self._max_frames,
                 output_dir=output,
                 fmt=fmt,
             )
@@ -127,6 +172,7 @@ class FrameExtractor:
         avg_brisque = (
             sum(f.brisque_score for f in frames) / len(frames) if frames else 0.0
         )
+        overlap_method = "raft" if self._mode_name == "raft" else "sift"
         report = {
             "input": input_path,
             "resolution": f"{vinfo.resolution[0]}x{vinfo.resolution[1]}",
@@ -135,7 +181,7 @@ class FrameExtractor:
             "total_frames_extracted": len(frames),
             "mode": self._mode_name,
             "average_brisque": round(avg_brisque, 2),
-            "overlap_method": "sift",
+            "overlap_method": overlap_method,
             "processing_time_sec": round(elapsed, 2),
         }
 

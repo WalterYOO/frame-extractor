@@ -8,6 +8,8 @@ dependencies = [
     "opencv-contrib-python-headless>=4.13",
     "numpy>=1.26",
     "tqdm>=4.66",
+    "torch>=2.0",
+    "torchvision>=0.27.0",
 ]
 
 [dependency-groups]
@@ -18,7 +20,6 @@ dev = [
     "transformers>=5.10.1",
     "accelerate>=1.13.0",
     "shapely>=2.1.2",
-    "torchvision>=0.27.0",
     "pillow>=12.2.0",
     "matplotlib>=3.10.9",
 ]
